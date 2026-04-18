@@ -3,13 +3,13 @@
 import { useState } from 'react';
 import PageWrapper from '@/components/shared/PageWrapper';
 import { useCategoryContext } from '@/hooks/useCategory';
-import { allGallery } from '@/data';
+import { useGalleryData } from '@/hooks/usePublicData';
 import CTABanner from '@/components/home/CTABanner';
 import { cn } from '@/lib/utils';
 
 function GalleryContent() {
-  const { config, categoryId } = useCategoryContext();
-  const items = allGallery[categoryId];
+  const { config } = useCategoryContext();
+  const { items } = useGalleryData();
   const tags = ['All', ...Array.from(new Set(items.map((i) => i.tag)))];
   const [activeTag, setActiveTag] = useState('All');
   const [lightbox, setLightbox] = useState<string | null>(null);

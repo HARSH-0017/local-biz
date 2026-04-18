@@ -1,5 +1,6 @@
 // ─── Category ────────────────────────────────────────────────────────────────
 export type CategoryId = 'clinic' | 'coaching' | 'salon';
+export type EntityId = number | string;
 
 // ─── Config Types ─────────────────────────────────────────────────────────────
 export interface HeroConfig {
@@ -92,7 +93,7 @@ export interface CategoryConfig {
 
 // ─── Data Types ───────────────────────────────────────────────────────────────
 export interface Service {
-  id: string;
+  id: EntityId;
   name: string;
   description: string;
   duration?: string;
@@ -104,7 +105,7 @@ export interface Service {
 }
 
 export interface TeamMember {
-  id: string;
+  id: EntityId;
   name: string;
   role: string;
   bio: string;
@@ -117,7 +118,7 @@ export interface TeamMember {
 }
 
 export interface Testimonial {
-  id: string;
+  id: EntityId;
   name: string;
   role: string;
   content: string;
@@ -130,7 +131,7 @@ export interface Testimonial {
 }
 
 export interface GalleryItem {
-  id: string;
+  id: EntityId;
   title: string;
   description: string;
   imageUrl: string;
@@ -139,27 +140,29 @@ export interface GalleryItem {
 }
 
 export interface InquirySubmission {
-  id: string;
+  id: EntityId;
   name: string;
   phone: string;
-  email: string;
+  email: string | null;
   message: string;
   preferredService: string;
   submittedAt: string;
+  updatedAt?: string;
   status: 'new' | 'contacted' | 'resolved';
   category: CategoryId;
 }
 
 export interface BookingSubmission {
-  id: string;
+  id: EntityId;
   name: string;
   phone: string;
-  email: string;
+  email: string | null;
   primaryChoice: string;   // treatment/course/service
-  secondaryChoice: string; // doctor/class type/time
-  tertiary: string;        // date/contact time
+  secondaryChoice: string | null; // doctor/class type/time
+  tertiary: string | null;        // date/contact time
   notes: string;
   submittedAt: string;
+  updatedAt?: string;
   status: 'pending' | 'confirmed' | 'completed' | 'cancelled';
   category: CategoryId;
 }
@@ -182,9 +185,32 @@ export interface AdminStats {
   totalInquiries: number;
   totalBookings: number;
   pendingBookings: number;
+  newInquiries: number;
   totalServices: number;
   totalTeamMembers: number;
   totalTestimonials: number;
+  totalGalleryItems: number;
+}
+
+export interface AdminUser {
+  id: number;
+  full_name: string;
+  username: string;
+  email: string;
+  is_active: boolean;
+  is_admin: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LoginCredentials {
+  username_or_email: string;
+  password: string;
+}
+
+export interface AuthTokenResponse {
+  access_token: string;
+  token_type: string;
 }
 
 // ─── Form Types ───────────────────────────────────────────────────────────────

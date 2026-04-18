@@ -4,14 +4,13 @@ import Link from 'next/link';
 import { Clock, Tag, ArrowRight } from 'lucide-react';
 import PageWrapper from '@/components/shared/PageWrapper';
 import { useCategoryContext } from '@/hooks/useCategory';
-import { allServices } from '@/data';
-import SectionHeader from '@/components/ui/SectionHeader';
+import { useServicesData } from '@/hooks/usePublicData';
 import Badge from '@/components/ui/Badge';
 import CTABanner from '@/components/home/CTABanner';
 
 function ServicesContent() {
-  const { config, categoryId } = useCategoryContext();
-  const services = allServices[categoryId];
+  const { config } = useCategoryContext();
+  const { items: services } = useServicesData();
 
   return (
     <div>

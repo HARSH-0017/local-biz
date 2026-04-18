@@ -14,9 +14,9 @@ export const clinicBusinessInfo: BusinessInfo = {
   tagline: 'Your Health, Our Priority',
   address: '42-B, Safdarjung Enclave, Ground Floor',
   city: 'New Delhi – 110029',
-  phone: '+91 98100 11234',
-  email: 'care@healthcareplus.in',
-  whatsapp: '919810011234',
+  phone: '+91 9041072449',
+  email: 'harsh.hk5022@gmail.com',
+  whatsapp: '919041072449',
   hours: [
     { day: 'Monday – Saturday', time: '9:00 AM – 8:00 PM' },
     { day: 'Sunday', time: '10:00 AM – 3:00 PM' },
@@ -26,7 +26,7 @@ export const clinicBusinessInfo: BusinessInfo = {
     { platform: 'Facebook', url: '#', icon: 'facebook' },
     { platform: 'YouTube', url: '#', icon: 'youtube' },
   ],
-  mapEmbedUrl: 'https://maps.google.com/?q=Safdarjung+Enclave+New+Delhi',
+  mapEmbedUrl: 'https://maps.app.goo.gl/vf9qRncjgamB96i69',
 };
 
 export const coachingBusinessInfo: BusinessInfo = {

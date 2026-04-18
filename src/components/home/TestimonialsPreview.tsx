@@ -3,13 +3,14 @@
 import Link from 'next/link';
 import { ArrowRight, Quote } from 'lucide-react';
 import { useCategoryContext } from '@/hooks/useCategory';
-import { allTestimonials } from '@/data';
+import { useTestimonialsData } from '@/hooks/usePublicData';
 import SectionHeader from '@/components/ui/SectionHeader';
 import StarRating from '@/components/ui/StarRating';
 
 export default function TestimonialsPreview() {
-  const { config, categoryId } = useCategoryContext();
-  const reviews = allTestimonials[categoryId].slice(0, 3);
+  const { config } = useCategoryContext();
+  const { items } = useTestimonialsData();
+  const reviews = items.slice(0, 3);
 
   return (
     <section className="section-pad bg-white">

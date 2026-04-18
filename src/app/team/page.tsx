@@ -2,14 +2,13 @@
 
 import PageWrapper from '@/components/shared/PageWrapper';
 import { useCategoryContext } from '@/hooks/useCategory';
-import { allTeam } from '@/data';
-import SectionHeader from '@/components/ui/SectionHeader';
+import { useTeamData } from '@/hooks/usePublicData';
 import StarRating from '@/components/ui/StarRating';
 import CTABanner from '@/components/home/CTABanner';
 
 function TeamContent() {
-  const { config, categoryId } = useCategoryContext();
-  const team = allTeam[categoryId];
+  const { config } = useCategoryContext();
+  const { items: team } = useTeamData();
 
   return (
     <div>

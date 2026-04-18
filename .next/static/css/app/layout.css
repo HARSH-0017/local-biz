@@ -940,6 +940,9 @@ h1, h2, h3, h4 {
 .row-span-2{
   grid-row: span 2 / span 2;
 }
+.m-auto{
+  margin: auto;
+}
 .mx-auto{
   margin-left: auto;
   margin-right: auto;
@@ -1008,6 +1011,9 @@ h1, h2, h3, h4 {
 .mt-4{
   margin-top: 1rem;
 }
+.mt-6{
+  margin-top: 1.5rem;
+}
 .line-clamp-2{
   overflow: hidden;
   display: -webkit-box;
@@ -1064,6 +1070,9 @@ h1, h2, h3, h4 {
 }
 .h-36{
   height: 9rem;
+}
+.h-4{
+  height: 1rem;
 }
 .h-52{
   height: 13rem;
@@ -1124,6 +1133,9 @@ h1, h2, h3, h4 {
 }
 .w-16{
   width: 4rem;
+}
+.w-4{
+  width: 1rem;
 }
 .w-5{
   width: 1.25rem;
@@ -1383,11 +1395,17 @@ h1, h2, h3, h4 {
 .whitespace-pre-line{
   white-space: pre-line;
 }
+.rounded{
+  border-radius: 0.25rem;
+}
 .rounded-2xl{
   border-radius: 1rem;
 }
 .rounded-3xl{
   border-radius: 1.5rem;
+}
+.rounded-\[28px\]{
+  border-radius: 28px;
 }
 .rounded-full{
   border-radius: 9999px;
@@ -1435,6 +1453,10 @@ h1, h2, h3, h4 {
 .border-primary\/30{
   border-color: rgb(15 118 110 / 0.3);
 }
+.border-red-200{
+  --tw-border-opacity: 1;
+  border-color: rgb(254 202 202 / var(--tw-border-opacity, 1));
+}
 .border-transparent{
   border-color: transparent;
 }
@@ -1443,6 +1465,9 @@ h1, h2, h3, h4 {
 }
 .border-white\/5{
   border-color: rgb(255 255 255 / 0.05);
+}
+.border-white\/70{
+  border-color: rgb(255 255 255 / 0.7);
 }
 .border-t-gray-900{
   --tw-border-opacity: 1;
@@ -1504,6 +1529,10 @@ h1, h2, h3, h4 {
   --tw-bg-opacity: 1;
   background-color: rgb(250 245 255 / var(--tw-bg-opacity, 1));
 }
+.bg-red-50{
+  --tw-bg-opacity: 1;
+  background-color: rgb(254 242 242 / var(--tw-bg-opacity, 1));
+}
 .bg-red-500{
   --tw-bg-opacity: 1;
   background-color: rgb(239 68 68 / var(--tw-bg-opacity, 1));
@@ -1538,6 +1567,9 @@ h1, h2, h3, h4 {
 .bg-yellow-50{
   --tw-bg-opacity: 1;
   background-color: rgb(254 252 232 / var(--tw-bg-opacity, 1));
+}
+.bg-\[radial-gradient\(circle_at_top\2c _rgba\(15\2c 118\2c 110\2c 0\.15\)\2c _transparent_40\%\)\2c linear-gradient\(180deg\2c _\#f8fafc\2c _\#eef6f5\)\]{
+  background-image: radial-gradient(circle at top, rgba(15,118,110,0.15), transparent 40%),linear-gradient(180deg, #f8fafc, #eef6f5);
 }
 .bg-gradient-to-br{
   background-image: linear-gradient(to bottom right, var(--tw-gradient-stops));
@@ -1930,6 +1962,10 @@ h1, h2, h3, h4 {
   --tw-text-opacity: 1;
   color: rgb(220 38 38 / var(--tw-text-opacity, 1));
 }
+.text-red-700{
+  --tw-text-opacity: 1;
+  color: rgb(185 28 28 / var(--tw-text-opacity, 1));
+}
 .text-secondary{
   --tw-text-opacity: 1;
   color: rgb(29 78 216 / var(--tw-text-opacity, 1));
@@ -2242,6 +2278,14 @@ h1, h2, h3, h4 {
 
 .focus\:ring-primary\/30:focus{
   --tw-ring-color: rgb(15 118 110 / 0.3);
+}
+
+.disabled\:cursor-not-allowed:disabled{
+  cursor: not-allowed;
+}
+
+.disabled\:opacity-70:disabled{
+  opacity: 0.7;
 }
 
 .group:hover .group-hover\:translate-y-0{

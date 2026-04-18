@@ -2,15 +2,15 @@
 
 import PageWrapper from '@/components/shared/PageWrapper';
 import { useCategoryContext } from '@/hooks/useCategory';
-import { allTestimonials } from '@/data';
+import { useTestimonialsData } from '@/hooks/usePublicData';
 import StarRating from '@/components/ui/StarRating';
 import CTABanner from '@/components/home/CTABanner';
 import { Quote } from 'lucide-react';
 
 function TestimonialsContent() {
-  const { config, categoryId } = useCategoryContext();
-  const reviews = allTestimonials[categoryId];
-  const avgRating = (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1);
+  const { config } = useCategoryContext();
+  const { items: reviews } = useTestimonialsData();
+  const avgRating = reviews.length ? (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1) : '0.0';
 
   return (
     <div>
@@ -32,7 +32,7 @@ function TestimonialsContent() {
           <div className="grid grid-cols-3 gap-4 mb-14 max-w-lg mx-auto">
             {[5, 4, 3].map((star) => {
               const count = reviews.filter((r) => Math.floor(r.rating) === star).length;
-              const pct = Math.round((count / reviews.length) * 100);
+              const pct = reviews.length ? Math.round((count / reviews.length) * 100) : 0;
               return (
                 <div key={star} className="text-center">
                   <div className="text-xl font-bold text-text">{pct}%</div>

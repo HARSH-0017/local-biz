@@ -3,13 +3,14 @@
 import Link from 'next/link';
 import { ArrowRight, Clock, Tag } from 'lucide-react';
 import { useCategoryContext } from '@/hooks/useCategory';
-import { allServices } from '@/data';
+import { useServicesData } from '@/hooks/usePublicData';
 import SectionHeader from '@/components/ui/SectionHeader';
 import Badge from '@/components/ui/Badge';
 
 export default function ServicesPreview() {
-  const { config, categoryId } = useCategoryContext();
-  const services = allServices[categoryId].slice(0, 3);
+  const { config } = useCategoryContext();
+  const { items } = useServicesData();
+  const services = items.slice(0, 3);
 
   return (
     <section className="section-pad bg-white">

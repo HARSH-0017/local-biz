@@ -3,13 +3,14 @@
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { useCategoryContext } from '@/hooks/useCategory';
-import { allTeam } from '@/data';
+import { useTeamData } from '@/hooks/usePublicData';
 import SectionHeader from '@/components/ui/SectionHeader';
 import StarRating from '@/components/ui/StarRating';
 
 export default function TeamPreview() {
-  const { config, categoryId } = useCategoryContext();
-  const team = allTeam[categoryId].slice(0, 3);
+  const { config } = useCategoryContext();
+  const { items } = useTeamData();
+  const team = items.slice(0, 3);
 
   return (
     <section className="section-pad bg-surface">

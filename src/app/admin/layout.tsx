@@ -1,13 +1,23 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
-  LayoutDashboard, Briefcase, Users, Star, Image,
-  MessageSquare, CalendarCheck, Menu, X, ArrowLeft, Settings
+  LayoutDashboard,
+  Briefcase,
+  Users,
+  Star,
+  Image,
+  MessageSquare,
+  CalendarCheck,
+  Menu,
+  X,
+  ArrowLeft,
+  LogOut,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { AdminAuthProvider, useAdminAuth } from '@/hooks/useAdminAuth';
 
 const navItems = [
   { href: '/admin', label: 'Dashboard', icon: LayoutDashboard },
@@ -19,33 +29,66 @@ const navItems = [
   { href: '/admin/bookings', label: 'Bookings', icon: CalendarCheck },
 ];
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
+function AdminLayoutContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { user, loading, isAuthenticated, logout } = useAdminAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const isLoginPage = pathname === '/admin/login';
+
+  useEffect(() => {
+    if (loading) {
+      return;
+    }
+
+    if (isLoginPage) {
+      if (isAuthenticated) {
+        router.replace('/admin');
+      }
+      return;
+    }
+
+    if (!isAuthenticated) {
+      router.replace('/admin/login');
+    }
+  }, [isAuthenticated, isLoginPage, loading, router]);
+
+  if (isLoginPage) {
+    return <>{children}</>;
+  }
+
+  if (loading || !user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-gray-50">
+        <div className="rounded-2xl border border-border bg-white px-6 py-5 text-sm text-text-muted shadow-card">
+          Checking admin session...
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex">
-      {/* Sidebar */}
-      <aside className={cn(
-        'fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-border flex flex-col transition-transform duration-300 lg:translate-x-0 lg:static lg:z-auto',
-        sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-      )}>
-        {/* Logo */}
-        <div className="p-5 border-b border-border flex items-center justify-between">
+    <div className="flex min-h-screen bg-gray-50">
+      <aside
+        className={cn(
+          'fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-border bg-white transition-transform duration-300 lg:static lg:z-auto lg:translate-x-0',
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full',
+        )}
+      >
+        <div className="flex items-center justify-between border-b border-border p-5">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center text-white font-bold text-lg">S</div>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-lg font-bold text-white">S</div>
             <div>
-              <div className="font-bold text-text text-sm">Admin Panel</div>
-              <div className="text-text-muted text-xs">Smart Local Biz</div>
+              <div className="text-sm font-bold text-text">Admin Panel</div>
+              <div className="text-xs text-text-muted">Smart Local Biz</div>
             </div>
           </div>
-          <button onClick={() => setSidebarOpen(false)} className="lg:hidden p-1 rounded-lg hover:bg-surface">
+          <button onClick={() => setSidebarOpen(false)} className="rounded-lg p-1 hover:bg-surface lg:hidden">
             <X size={18} />
           </button>
         </div>
 
-        {/* Nav */}
-        <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
+        <nav className="flex-1 space-y-1 overflow-y-auto p-4">
           {navItems.map(({ href, label, icon: Icon }) => {
             const active = pathname === href;
             return (
@@ -62,43 +105,63 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           })}
         </nav>
 
-        {/* Footer */}
-        <div className="p-4 border-t border-border space-y-2">
+        <div className="space-y-2 border-t border-border p-4">
+          <div className="rounded-xl bg-surface px-3 py-2">
+            <div className="text-sm font-semibold text-text">{user.full_name}</div>
+            <div className="text-xs text-text-muted">{user.email}</div>
+          </div>
           <Link href="/" className="admin-nav-link text-text-muted">
             <ArrowLeft size={16} /> Back to Website
           </Link>
-          <div className="admin-nav-link text-text-muted cursor-pointer">
-            <Settings size={16} /> Settings
-          </div>
+          <button
+            onClick={() => {
+              logout();
+              router.replace('/admin/login');
+            }}
+            className="admin-nav-link w-full text-text-muted"
+          >
+            <LogOut size={16} /> Log Out
+          </button>
         </div>
       </aside>
 
-      {/* Overlay */}
       {sidebarOpen && (
         <div className="fixed inset-0 z-40 bg-black/30 lg:hidden" onClick={() => setSidebarOpen(false)} />
       )}
 
-      {/* Main */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Top bar */}
-        <header className="sticky top-0 z-30 bg-white border-b border-border h-14 flex items-center px-4 gap-3">
-          <button onClick={() => setSidebarOpen(true)} className="lg:hidden p-2 rounded-lg hover:bg-surface">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-white px-4">
+          <button onClick={() => setSidebarOpen(true)} className="rounded-lg p-2 hover:bg-surface lg:hidden">
             <Menu size={20} />
           </button>
           <div className="flex-1">
-            <h1 className="font-semibold text-text text-sm">
-              {navItems.find((n) => n.href === pathname)?.label ?? 'Admin'}
+            <h1 className="text-sm font-semibold text-text">
+              {navItems.find((item) => item.href === pathname)?.label ?? 'Admin'}
             </h1>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-white text-xs font-bold">A</div>
+          <div className="flex items-center gap-3">
+            <div className="text-right">
+              <div className="text-xs font-semibold text-text">{user.username}</div>
+              <div className="text-[11px] text-text-muted">Administrator</div>
+            </div>
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-xs font-bold text-white">
+              {user.full_name.charAt(0).toUpperCase()}
+            </div>
           </div>
         </header>
 
-        <main className="flex-1 p-6 overflow-auto">
+        <main className="flex-1 overflow-auto p-6">
           {children}
         </main>
       </div>
     </div>
+  );
+}
+
+export default function AdminLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <AdminAuthProvider>
+      <AdminLayoutContent>{children}</AdminLayoutContent>
+    </AdminAuthProvider>
   );
 }

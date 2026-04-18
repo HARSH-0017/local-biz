@@ -3,12 +3,13 @@
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { useCategoryContext } from '@/hooks/useCategory';
-import { allGallery } from '@/data';
+import { useGalleryData } from '@/hooks/usePublicData';
 import SectionHeader from '@/components/ui/SectionHeader';
 
 export default function GalleryPreview() {
-  const { config, categoryId } = useCategoryContext();
-  const items = allGallery[categoryId].slice(0, 4);
+  const { config } = useCategoryContext();
+  const { items } = useGalleryData();
+  const previewItems = items.slice(0, 4);
 
   return (
     <section className="section-pad bg-white">
@@ -20,7 +21,7 @@ export default function GalleryPreview() {
         />
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-10">
-          {items.map((item, i) => (
+          {previewItems.map((item, i) => (
             <div
               key={item.id}
               className={`relative overflow-hidden rounded-2xl group cursor-pointer ${i === 0 ? 'col-span-2 row-span-2' : ''}`}

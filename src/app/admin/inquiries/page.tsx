@@ -1,61 +1,122 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Search, Phone, Mail } from 'lucide-react';
-import { mockInquiries } from '@/data';
+import { getStatusColor, formatDate, cn } from '@/lib/utils';
+import { listInquiries, updateInquiryStatus } from '@/lib/api';
+import { useAdminAuth } from '@/hooks/useAdminAuth';
 import type { InquirySubmission } from '@/types';
-import { getStatusColor, formatDate } from '@/lib/utils';
-import { cn } from '@/lib/utils';
 
 type Status = InquirySubmission['status'] | 'all';
 
 export default function AdminInquiriesPage() {
-  const [inquiries, setInquiries] = useState<InquirySubmission[]>(mockInquiries);
+  const { token } = useAdminAuth();
+  const [inquiries, setInquiries] = useState<InquirySubmission[]>([]);
   const [filter, setFilter] = useState<Status>('all');
   const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [updatingId, setUpdatingId] = useState<number | string | null>(null);
 
-  const filtered = inquiries.filter((inq) => {
-    const matchStatus = filter === 'all' || inq.status === filter;
-    const matchSearch = !search || inq.name.toLowerCase().includes(search.toLowerCase()) || inq.email.toLowerCase().includes(search.toLowerCase()) || inq.preferredService.toLowerCase().includes(search.toLowerCase());
-    return matchStatus && matchSearch;
+  useEffect(() => {
+    if (!token) {
+      return;
+    }
+
+    let active = true;
+    setLoading(true);
+    setError(null);
+
+    listInquiries(token)
+      .then((items) => {
+        if (active) {
+          setInquiries(items);
+        }
+      })
+      .catch((loadError) => {
+        if (active) {
+          setError(loadError instanceof Error ? loadError.message : 'Unable to load inquiries.');
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [token]);
+
+  const filtered = inquiries.filter((inquiry) => {
+    const normalizedSearch = search.toLowerCase();
+    const matchesStatus = filter === 'all' || inquiry.status === filter;
+    const matchesSearch =
+      !normalizedSearch ||
+      inquiry.name.toLowerCase().includes(normalizedSearch) ||
+      (inquiry.email ?? '').toLowerCase().includes(normalizedSearch) ||
+      inquiry.preferredService.toLowerCase().includes(normalizedSearch);
+
+    return matchesStatus && matchesSearch;
   });
 
-  const updateStatus = (id: string, status: InquirySubmission['status']) => {
-    setInquiries((prev) => prev.map((inq) => inq.id === id ? { ...inq, status } : inq));
+  const handleStatusChange = async (id: number | string, status: InquirySubmission['status']) => {
+    if (!token) {
+      return;
+    }
+
+    setUpdatingId(id);
+    setError(null);
+
+    try {
+      const updatedInquiry = await updateInquiryStatus(id, status, token);
+      setInquiries((currentItems) => currentItems.map((item) => (item.id === id ? updatedInquiry : item)));
+    } catch (updateError) {
+      setError(updateError instanceof Error ? updateError.message : 'Unable to update inquiry status.');
+    } finally {
+      setUpdatingId(null);
+    }
   };
 
   const statusTabs: { value: Status; label: string }[] = [
     { value: 'all', label: `All (${inquiries.length})` },
-    { value: 'new', label: `New (${inquiries.filter(i => i.status === 'new').length})` },
-    { value: 'contacted', label: `Contacted (${inquiries.filter(i => i.status === 'contacted').length})` },
-    { value: 'resolved', label: `Resolved (${inquiries.filter(i => i.status === 'resolved').length})` },
+    { value: 'new', label: `New (${inquiries.filter((item) => item.status === 'new').length})` },
+    { value: 'contacted', label: `Contacted (${inquiries.filter((item) => item.status === 'contacted').length})` },
+    { value: 'resolved', label: `Resolved (${inquiries.filter((item) => item.status === 'resolved').length})` },
   ];
 
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-text font-display">Inquiries</h2>
-        <p className="text-text-muted text-sm mt-0.5">Manage and respond to client inquiries.</p>
+        <h2 className="font-display text-2xl font-bold text-text">Inquiries</h2>
+        <p className="mt-0.5 text-sm text-text-muted">Manage and respond to client inquiries.</p>
       </div>
 
-      {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-3">
+      {error && (
+        <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+
+      <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
           <input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name, email or service…"
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search by name, email or service..."
             className="input-field pl-9"
           />
         </div>
-        <div className="flex gap-1 bg-surface p-1 rounded-xl border border-border">
+        <div className="flex gap-1 rounded-xl border border-border bg-surface p-1">
           {statusTabs.map((tab) => (
             <button
               key={tab.value}
               onClick={() => setFilter(tab.value)}
-              className={cn('px-3 py-1.5 rounded-lg text-xs font-semibold transition-all',
-                filter === tab.value ? 'bg-primary text-white' : 'text-text-muted hover:text-text'
+              className={cn(
+                'rounded-lg px-3 py-1.5 text-xs font-semibold transition-all',
+                filter === tab.value ? 'bg-primary text-white' : 'text-text-muted hover:text-text',
               )}
             >
               {tab.label}
@@ -64,46 +125,54 @@ export default function AdminInquiriesPage() {
         </div>
       </div>
 
-      {/* Table */}
-      <div className="bg-white rounded-2xl border border-border overflow-hidden">
+      <div className="overflow-hidden rounded-2xl border border-border bg-white">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-surface border-b border-border">
+            <thead className="border-b border-border bg-surface">
               <tr>
-                {['Name & Contact', 'Service', 'Message', 'Date', 'Status', 'Actions'].map((h) => (
-                  <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-text-muted uppercase tracking-wide whitespace-nowrap">{h}</th>
+                {['Name & Contact', 'Service', 'Message', 'Date', 'Status', 'Actions'].map((heading) => (
+                  <th key={heading} className="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-text-muted">
+                    {heading}
+                  </th>
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {filtered.map((inq) => (
-                <tr key={inq.id} className="hover:bg-surface/50 transition-colors">
+              {filtered.map((inquiry) => (
+                <tr key={inquiry.id} className="transition-colors hover:bg-surface/50">
                   <td className="px-4 py-4">
-                    <div className="font-semibold text-text">{inq.name}</div>
-                    <div className="flex items-center gap-3 mt-1">
-                      <a href={`tel:${inq.phone}`} className="flex items-center gap-1 text-xs text-text-muted hover:text-primary">
-                        <Phone size={10} /> {inq.phone}
+                    <div className="font-semibold text-text">{inquiry.name}</div>
+                    <div className="mt-1 flex gap-3">
+                      <a href={`tel:${inquiry.phone}`} className="flex items-center gap-1 text-xs text-text-muted hover:text-primary">
+                        <Phone size={10} /> {inquiry.phone}
                       </a>
-                      <a href={`mailto:${inq.email}`} className="flex items-center gap-1 text-xs text-text-muted hover:text-primary">
-                        <Mail size={10} /> {inq.email}
-                      </a>
+                      {inquiry.email ? (
+                        <a href={`mailto:${inquiry.email}`} className="flex items-center gap-1 text-xs text-text-muted hover:text-primary">
+                          <Mail size={10} /> {inquiry.email}
+                        </a>
+                      ) : (
+                        <span className="text-xs text-text-muted">No email</span>
+                      )}
                     </div>
                   </td>
                   <td className="px-4 py-4">
-                    <span className="text-xs bg-primary-50 text-primary px-2 py-1 rounded-full font-medium whitespace-nowrap">{inq.preferredService}</span>
+                    <span className="whitespace-nowrap rounded-full bg-primary-50 px-2 py-1 text-xs font-medium text-primary">
+                      {inquiry.preferredService}
+                    </span>
                   </td>
-                  <td className="px-4 py-4 max-w-xs">
-                    <p className="text-text-muted text-xs line-clamp-2">{inq.message}</p>
+                  <td className="max-w-xs px-4 py-4">
+                    <p className="line-clamp-2 text-xs text-text-muted">{inquiry.message}</p>
                   </td>
-                  <td className="px-4 py-4 text-xs text-text-muted whitespace-nowrap">{formatDate(inq.submittedAt)}</td>
+                  <td className="whitespace-nowrap px-4 py-4 text-xs text-text-muted">{formatDate(inquiry.submittedAt)}</td>
                   <td className="px-4 py-4">
-                    <span className={`badge text-xs ${getStatusColor(inq.status)}`}>{inq.status}</span>
+                    <span className={`badge text-xs ${getStatusColor(inquiry.status)}`}>{inquiry.status}</span>
                   </td>
                   <td className="px-4 py-4">
                     <select
-                      value={inq.status}
-                      onChange={(e) => updateStatus(inq.id, e.target.value as InquirySubmission['status'])}
-                      className="text-xs border border-border rounded-lg px-2 py-1.5 bg-white text-text focus:outline-none focus:ring-2 focus:ring-primary/30"
+                      value={inquiry.status}
+                      onChange={(event) => handleStatusChange(inquiry.id, event.target.value as InquirySubmission['status'])}
+                      disabled={updatingId === inquiry.id}
+                      className="rounded-lg border border-border bg-white px-2 py-1.5 text-xs text-text focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-70"
                     >
                       <option value="new">New</option>
                       <option value="contacted">Contacted</option>
@@ -112,15 +181,22 @@ export default function AdminInquiriesPage() {
                   </td>
                 </tr>
               ))}
-              {filtered.length === 0 && (
-                <tr><td colSpan={6} className="px-4 py-12 text-center text-text-muted">No inquiries found.</td></tr>
+              {!loading && filtered.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-4 py-12 text-center text-text-muted">No inquiries found.</td>
+                </tr>
+              )}
+              {loading && (
+                <tr>
+                  <td colSpan={6} className="px-4 py-12 text-center text-text-muted">Loading inquiries...</td>
+                </tr>
               )}
             </tbody>
           </table>
         </div>
       </div>
 
-      <div className="text-xs text-text-muted text-right">Showing {filtered.length} of {inquiries.length} inquiries</div>
+      <div className="text-right text-xs text-text-muted">Showing {filtered.length} of {inquiries.length} inquiries</div>
     </div>
   );
 }

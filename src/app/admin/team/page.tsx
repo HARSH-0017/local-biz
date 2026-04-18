@@ -1,11 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Plus, Pencil, Trash2, X, Save } from 'lucide-react';
 import { allTeam } from '@/data';
-import type { TeamMember, CategoryId } from '@/types';
 import StarRating from '@/components/ui/StarRating';
 import { cn } from '@/lib/utils';
+import { createTeamMember, deleteTeamMember, listTeamMembers, updateTeamMember } from '@/lib/api';
+import { useAdminAuth } from '@/hooks/useAdminAuth';
+import type { CategoryId, TeamMember } from '@/types';
 
 const categoryTabs: { id: CategoryId; label: string; emoji: string }[] = [
   { id: 'clinic', label: 'Clinic', emoji: '🏥' },
@@ -14,10 +16,20 @@ const categoryTabs: { id: CategoryId; label: string; emoji: string }[] = [
 ];
 
 const emptyMember = (category: CategoryId): TeamMember => ({
-  id: '', name: '', role: '', bio: '', experience: '', specialties: [], rating: 5, reviewCount: 0, imageUrl: 'https://randomuser.me/api/portraits/men/1.jpg', category,
+  id: 'draft',
+  name: '',
+  role: '',
+  bio: '',
+  experience: '',
+  specialties: [],
+  rating: 5,
+  reviewCount: 0,
+  imageUrl: 'https://randomuser.me/api/portraits/men/1.jpg',
+  category,
 });
 
 export default function AdminTeamPage() {
+  const { token } = useAdminAuth();
   const [activeCategory, setActiveCategory] = useState<CategoryId>('clinic');
   const [team, setTeam] = useState<Record<CategoryId, TeamMember[]>>({
     clinic: [...allTeam.clinic],
@@ -26,127 +38,248 @@ export default function AdminTeamPage() {
   });
   const [editing, setEditing] = useState<TeamMember | null>(null);
   const [isNew, setIsNew] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!token) {
+      return;
+    }
+
+    let active = true;
+    setLoading(true);
+    setError(null);
+
+    listTeamMembers(activeCategory)
+      .then((items) => {
+        if (active) {
+          setTeam((current) => ({ ...current, [activeCategory]: items }));
+        }
+      })
+      .catch((loadError) => {
+        if (active) {
+          setError(loadError instanceof Error ? loadError.message : 'Unable to load team members.');
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [activeCategory, token]);
 
   const list = team[activeCategory];
 
-  const handleSave = () => {
-    if (!editing) return;
-    setTeam((prev) => {
-      const updated = isNew
-        ? [...prev[activeCategory], { ...editing, id: `new-${Date.now()}` }]
-        : prev[activeCategory].map((m) => (m.id === editing.id ? editing : m));
-      return { ...prev, [activeCategory]: updated };
-    });
-    setEditing(null);
-    setIsNew(false);
+  const handleSave = async () => {
+    if (!editing || !token) {
+      return;
+    }
+
+    setSaving(true);
+    setError(null);
+
+    const payload = {
+      name: editing.name,
+      role: editing.role,
+      bio: editing.bio,
+      experience: editing.experience,
+      specialties: editing.specialties,
+      rating: editing.rating,
+      reviewCount: editing.reviewCount,
+      imageUrl: editing.imageUrl,
+      category: editing.category,
+    };
+
+    try {
+      const savedMember = isNew
+        ? await createTeamMember(payload, token)
+        : await updateTeamMember(editing.id, payload, token);
+
+      setTeam((current) => ({
+        ...current,
+        [activeCategory]: isNew
+          ? [...current[activeCategory], savedMember]
+          : current[activeCategory].map((item) => (item.id === savedMember.id ? savedMember : item)),
+      }));
+      setEditing(null);
+      setIsNew(false);
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Unable to save the team member.');
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleDelete = (id: string) => {
-    setTeam((prev) => ({ ...prev, [activeCategory]: prev[activeCategory].filter((m) => m.id !== id) }));
+  const handleDelete = async (id: number | string) => {
+    if (!token) {
+      return;
+    }
+
+    setError(null);
+
+    try {
+      await deleteTeamMember(id, token);
+      setTeam((current) => ({
+        ...current,
+        [activeCategory]: current[activeCategory].filter((item) => item.id !== id),
+      }));
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : 'Unable to delete the team member.');
+    }
   };
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold text-text font-display">Manage Team</h2>
-          <p className="text-text-muted text-sm mt-0.5">Add, edit, or remove team members.</p>
+          <h2 className="font-display text-2xl font-bold text-text">Manage Team</h2>
+          <p className="mt-0.5 text-sm text-text-muted">Add, edit, or remove team members.</p>
         </div>
         <button onClick={() => { setEditing(emptyMember(activeCategory)); setIsNew(true); }} className="btn-primary">
           <Plus size={16} /> Add Member
         </button>
       </div>
 
-      {/* Tabs */}
-      <div className="flex gap-2 bg-surface p-1.5 rounded-2xl border border-border w-fit">
+      {error && (
+        <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+
+      <div className="flex w-fit gap-2 rounded-2xl border border-border bg-surface p-1.5">
         {categoryTabs.map((tab) => (
-          <button key={tab.id} onClick={() => setActiveCategory(tab.id)}
-            className={cn('flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all',
-              activeCategory === tab.id ? 'bg-primary text-white shadow-sm' : 'text-text-muted hover:text-text'
-            )}>
+          <button
+            key={tab.id}
+            onClick={() => setActiveCategory(tab.id)}
+            className={cn(
+              'flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all',
+              activeCategory === tab.id ? 'bg-primary text-white shadow-sm' : 'text-text-muted hover:text-text',
+            )}
+          >
             {tab.emoji} {tab.label}
           </button>
         ))}
       </div>
 
-      {/* Cards grid */}
-      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {list.map((member) => (
-          <div key={member.id} className="bg-white rounded-2xl border border-border overflow-hidden hover:shadow-card transition-all">
-            <div className="h-36 bg-gradient-to-br from-primary-50 to-primary-100 relative overflow-hidden">
-              <img src={member.imageUrl} alt={member.name} className="w-full h-full object-cover object-top" />
+          <div key={member.id} className="overflow-hidden rounded-2xl border border-border bg-white transition-all hover:shadow-card">
+            <div className="relative h-36 overflow-hidden bg-gradient-to-br from-primary-50 to-primary-100">
+              <img src={member.imageUrl} alt={member.name} className="h-full w-full object-cover object-top" />
               <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
               <div className="absolute bottom-2 right-2 flex gap-1">
-                <button onClick={() => { setEditing(member); setIsNew(false); }} className="p-1.5 bg-white/90 rounded-lg text-primary hover:bg-white transition-colors">
+                <button onClick={() => { setEditing(member); setIsNew(false); }} className="rounded-lg bg-white/90 p-1.5 text-primary transition-colors hover:bg-white">
                   <Pencil size={13} />
                 </button>
-                <button onClick={() => handleDelete(member.id)} className="p-1.5 bg-white/90 rounded-lg text-red-500 hover:bg-white transition-colors">
+                <button onClick={() => handleDelete(member.id)} className="rounded-lg bg-white/90 p-1.5 text-red-500 transition-colors hover:bg-white">
                   <Trash2 size={13} />
                 </button>
               </div>
             </div>
             <div className="p-4">
               <div className="font-bold text-text">{member.name}</div>
-              <div className="text-primary text-xs font-medium mb-1">{member.role}</div>
-              <div className="flex items-center gap-2 mb-2">
+              <div className="mb-1 text-xs font-medium text-primary">{member.role}</div>
+              <div className="mb-2 flex items-center gap-2">
                 <StarRating rating={member.rating} />
                 <span className="text-xs text-text-muted">({member.reviewCount})</span>
               </div>
-              <div className="text-text-muted text-xs">{member.experience} experience</div>
-              <div className="flex flex-wrap gap-1 mt-2">
-                {member.specialties.slice(0, 2).map((s) => (
-                  <span key={s} className="text-[10px] bg-primary-50 text-primary px-2 py-0.5 rounded-full">{s}</span>
+              <div className="text-xs text-text-muted">{member.experience} experience</div>
+              <div className="mt-2 flex flex-wrap gap-1">
+                {member.specialties.slice(0, 2).map((specialty) => (
+                  <span key={specialty} className="rounded-full bg-primary-50 px-2 py-0.5 text-[10px] text-primary">{specialty}</span>
                 ))}
               </div>
             </div>
           </div>
         ))}
-        {list.length === 0 && (
-          <div className="col-span-3 py-12 text-center text-text-muted bg-white rounded-2xl border border-border">
+        {!loading && list.length === 0 && (
+          <div className="col-span-3 rounded-2xl border border-border bg-white py-12 text-center text-text-muted">
             No team members yet. Add one!
+          </div>
+        )}
+        {loading && (
+          <div className="col-span-3 rounded-2xl border border-border bg-white py-12 text-center text-text-muted">
+            Loading team members...
           </div>
         )}
       </div>
 
-      {/* Edit modal */}
       {editing && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-float w-full max-w-lg max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between p-5 border-b border-border sticky top-0 bg-white">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white shadow-float">
+            <div className="sticky top-0 flex items-center justify-between border-b border-border bg-white p-5">
               <h3 className="font-bold text-text">{isNew ? 'Add Team Member' : 'Edit Team Member'}</h3>
-              <button onClick={() => setEditing(null)} className="p-1.5 rounded-lg hover:bg-surface"><X size={18} /></button>
+              <button onClick={() => setEditing(null)} className="rounded-lg p-1.5 hover:bg-surface"><X size={18} /></button>
             </div>
-            <div className="p-5 space-y-4">
+            <div className="space-y-4 p-5">
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="label">Full Name</label>
-                  <input value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} className="input-field" />
+                  <input value={editing.name} onChange={(event) => setEditing({ ...editing, name: event.target.value })} className="input-field" />
                 </div>
                 <div>
                   <label className="label">Experience</label>
-                  <input value={editing.experience} onChange={(e) => setEditing({ ...editing, experience: e.target.value })} placeholder="e.g. 8 years" className="input-field" />
+                  <input value={editing.experience} onChange={(event) => setEditing({ ...editing, experience: event.target.value })} placeholder="e.g. 8 years" className="input-field" />
                 </div>
               </div>
               <div>
                 <label className="label">Role / Designation</label>
-                <input value={editing.role} onChange={(e) => setEditing({ ...editing, role: e.target.value })} className="input-field" />
+                <input value={editing.role} onChange={(event) => setEditing({ ...editing, role: event.target.value })} className="input-field" />
               </div>
               <div>
                 <label className="label">Bio</label>
-                <textarea rows={3} value={editing.bio} onChange={(e) => setEditing({ ...editing, bio: e.target.value })} className="input-field resize-none" />
+                <textarea rows={3} value={editing.bio} onChange={(event) => setEditing({ ...editing, bio: event.target.value })} className="input-field resize-none" />
               </div>
               <div>
                 <label className="label">Photo URL</label>
-                <input value={editing.imageUrl} onChange={(e) => setEditing({ ...editing, imageUrl: e.target.value })} className="input-field" />
+                <input value={editing.imageUrl} onChange={(event) => setEditing({ ...editing, imageUrl: event.target.value })} className="input-field" />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="label">Rating</label>
+                  <input
+                    value={editing.rating}
+                    onChange={(event) => setEditing({ ...editing, rating: Number(event.target.value) || 0 })}
+                    type="number"
+                    min="0"
+                    max="5"
+                    step="0.1"
+                    className="input-field"
+                  />
+                </div>
+                <div>
+                  <label className="label">Review Count</label>
+                  <input
+                    value={editing.reviewCount}
+                    onChange={(event) => setEditing({ ...editing, reviewCount: Number(event.target.value) || 0 })}
+                    type="number"
+                    min="0"
+                    className="input-field"
+                  />
+                </div>
               </div>
               <div>
                 <label className="label">Specialties (comma-separated)</label>
-                <input value={editing.specialties.join(', ')} onChange={(e) => setEditing({ ...editing, specialties: e.target.value.split(',').map((s) => s.trim()) })} className="input-field" />
+                <input
+                  value={editing.specialties.join(', ')}
+                  onChange={(event) => setEditing({
+                    ...editing,
+                    specialties: event.target.value.split(',').map((value) => value.trim()).filter(Boolean),
+                  })}
+                  className="input-field"
+                />
               </div>
             </div>
-            <div className="flex gap-3 p-5 border-t border-border">
+            <div className="flex gap-3 border-t border-border p-5">
               <button onClick={() => setEditing(null)} className="btn-secondary flex-1 justify-center">Cancel</button>
-              <button onClick={handleSave} className="btn-primary flex-1 justify-center"><Save size={15} /> Save</button>
+              <button onClick={handleSave} disabled={saving} className="btn-primary flex-1 justify-center disabled:cursor-not-allowed disabled:opacity-70">
+                <Save size={15} /> {saving ? 'Saving...' : 'Save'}
+              </button>
             </div>
           </div>
         </div>

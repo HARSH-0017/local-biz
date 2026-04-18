@@ -1,27 +1,81 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Search, Phone, Mail, Calendar } from 'lucide-react';
-import { mockBookings } from '@/data';
+import { getStatusColor, formatDate, cn } from '@/lib/utils';
+import { listBookings, updateBookingStatus } from '@/lib/api';
+import { useAdminAuth } from '@/hooks/useAdminAuth';
 import type { BookingSubmission } from '@/types';
-import { getStatusColor, formatDate } from '@/lib/utils';
-import { cn } from '@/lib/utils';
 
 type Status = BookingSubmission['status'] | 'all';
 
 export default function AdminBookingsPage() {
-  const [bookings, setBookings] = useState<BookingSubmission[]>(mockBookings);
+  const { token } = useAdminAuth();
+  const [bookings, setBookings] = useState<BookingSubmission[]>([]);
   const [filter, setFilter] = useState<Status>('all');
   const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [updatingId, setUpdatingId] = useState<number | string | null>(null);
 
-  const filtered = bookings.filter((bk) => {
-    const matchStatus = filter === 'all' || bk.status === filter;
-    const matchSearch = !search || bk.name.toLowerCase().includes(search.toLowerCase()) || bk.primaryChoice.toLowerCase().includes(search.toLowerCase());
-    return matchStatus && matchSearch;
+  useEffect(() => {
+    if (!token) {
+      return;
+    }
+
+    let active = true;
+    setLoading(true);
+    setError(null);
+
+    listBookings(token)
+      .then((items) => {
+        if (active) {
+          setBookings(items);
+        }
+      })
+      .catch((loadError) => {
+        if (active) {
+          setError(loadError instanceof Error ? loadError.message : 'Unable to load bookings.');
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [token]);
+
+  const filtered = bookings.filter((booking) => {
+    const normalizedSearch = search.toLowerCase();
+    const matchesStatus = filter === 'all' || booking.status === filter;
+    const matchesSearch =
+      !normalizedSearch ||
+      booking.name.toLowerCase().includes(normalizedSearch) ||
+      booking.primaryChoice.toLowerCase().includes(normalizedSearch);
+
+    return matchesStatus && matchesSearch;
   });
 
-  const updateStatus = (id: string, status: BookingSubmission['status']) => {
-    setBookings((prev) => prev.map((bk) => bk.id === id ? { ...bk, status } : bk));
+  const handleStatusChange = async (id: number | string, status: BookingSubmission['status']) => {
+    if (!token) {
+      return;
+    }
+
+    setUpdatingId(id);
+    setError(null);
+
+    try {
+      const updatedBooking = await updateBookingStatus(id, status, token);
+      setBookings((currentItems) => currentItems.map((item) => (item.id === id ? updatedBooking : item)));
+    } catch (updateError) {
+      setError(updateError instanceof Error ? updateError.message : 'Unable to update booking status.');
+    } finally {
+      setUpdatingId(null);
+    }
   };
 
   const statusTabs: { value: Status; label: string; color: string }[] = [
@@ -34,21 +88,26 @@ export default function AdminBookingsPage() {
 
   const counts = {
     all: bookings.length,
-    pending: bookings.filter(b => b.status === 'pending').length,
-    confirmed: bookings.filter(b => b.status === 'confirmed').length,
-    completed: bookings.filter(b => b.status === 'completed').length,
-    cancelled: bookings.filter(b => b.status === 'cancelled').length,
+    pending: bookings.filter((item) => item.status === 'pending').length,
+    confirmed: bookings.filter((item) => item.status === 'confirmed').length,
+    completed: bookings.filter((item) => item.status === 'completed').length,
+    cancelled: bookings.filter((item) => item.status === 'cancelled').length,
   };
 
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-text font-display">Bookings</h2>
-        <p className="text-text-muted text-sm mt-0.5">View and manage all appointment bookings.</p>
+        <h2 className="font-display text-2xl font-bold text-text">Bookings</h2>
+        <p className="mt-0.5 text-sm text-text-muted">View and manage all appointment bookings.</p>
       </div>
 
-      {/* Summary cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      {error && (
+        <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         {[
           { label: 'Total', value: counts.all, color: 'text-text', bg: 'bg-surface' },
           { label: 'Pending', value: counts.pending, color: 'text-amber-600', bg: 'bg-amber-50' },
@@ -57,87 +116,91 @@ export default function AdminBookingsPage() {
         ].map(({ label, value, color, bg }) => (
           <div key={label} className={`rounded-2xl border border-border p-4 ${bg}`}>
             <div className={`text-2xl font-bold ${color}`}>{value}</div>
-            <div className="text-xs text-text-muted mt-0.5">{label} Bookings</div>
+            <div className="mt-0.5 text-xs text-text-muted">{label} Bookings</div>
           </div>
         ))}
       </div>
 
-      {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
           <input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name or service…"
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search by name or service..."
             className="input-field pl-9"
           />
         </div>
-        <div className="flex gap-1 bg-surface p-1 rounded-xl border border-border overflow-x-auto">
+        <div className="flex gap-1 overflow-x-auto rounded-xl border border-border bg-surface p-1">
           {statusTabs.map((tab) => (
             <button
               key={tab.value}
               onClick={() => setFilter(tab.value)}
-              className={cn('px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap',
-                filter === tab.value ? 'bg-primary text-white' : `text-text-muted hover:text-text ${tab.color}`
+              className={cn(
+                'whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-all',
+                filter === tab.value ? 'bg-primary text-white' : `text-text-muted hover:text-text ${tab.color}`,
               )}
             >
-              {tab.label} ({counts[tab.value as Status] ?? 0})
+              {tab.label} ({counts[tab.value as keyof typeof counts]})
             </button>
           ))}
         </div>
       </div>
 
-      {/* Cards */}
       <div className="space-y-4">
-        {filtered.map((bk) => (
-          <div key={bk.id} className="bg-white rounded-2xl border border-border p-5 hover:shadow-card transition-all">
-            <div className="flex flex-col sm:flex-row sm:items-start gap-4">
+        {filtered.map((booking) => (
+          <div key={booking.id} className="rounded-2xl border border-border bg-white p-5 transition-all hover:shadow-card">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
               <div className="flex-1 space-y-3">
-                {/* Name & contact */}
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <h3 className="font-bold text-text">{bk.name}</h3>
-                    <div className="flex items-center gap-4 mt-1">
-                      <a href={`tel:${bk.phone}`} className="flex items-center gap-1 text-xs text-text-muted hover:text-primary">
-                        <Phone size={11} /> {bk.phone}
+                    <h3 className="font-bold text-text">{booking.name}</h3>
+                    <div className="mt-1 flex items-center gap-4">
+                      <a href={`tel:${booking.phone}`} className="flex items-center gap-1 text-xs text-text-muted hover:text-primary">
+                        <Phone size={11} /> {booking.phone}
                       </a>
-                      <a href={`mailto:${bk.email}`} className="flex items-center gap-1 text-xs text-text-muted hover:text-primary">
-                        <Mail size={11} /> {bk.email}
-                      </a>
+                      {booking.email ? (
+                        <a href={`mailto:${booking.email}`} className="flex items-center gap-1 text-xs text-text-muted hover:text-primary">
+                          <Mail size={11} /> {booking.email}
+                        </a>
+                      ) : (
+                        <span className="text-xs text-text-muted">No email</span>
+                      )}
                     </div>
                   </div>
-                  <span className={`badge text-xs shrink-0 ${getStatusColor(bk.status)}`}>{bk.status}</span>
+                  <span className={`badge shrink-0 text-xs ${getStatusColor(booking.status)}`}>{booking.status}</span>
                 </div>
 
-                {/* Booking details */}
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                  <div className="bg-surface rounded-xl p-3">
-                    <div className="text-[10px] text-text-muted uppercase tracking-wide font-medium">Service</div>
-                    <div className="text-sm font-semibold text-text mt-0.5">{bk.primaryChoice}</div>
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                  <div className="rounded-xl bg-surface p-3">
+                    <div className="text-[10px] font-medium uppercase tracking-wide text-text-muted">Service</div>
+                    <div className="mt-0.5 text-sm font-semibold text-text">{booking.primaryChoice}</div>
                   </div>
-                  <div className="bg-surface rounded-xl p-3">
-                    <div className="text-[10px] text-text-muted uppercase tracking-wide font-medium">With</div>
-                    <div className="text-sm font-semibold text-text mt-0.5">{bk.secondaryChoice || '—'}</div>
+                  <div className="rounded-xl bg-surface p-3">
+                    <div className="text-[10px] font-medium uppercase tracking-wide text-text-muted">With</div>
+                    <div className="mt-0.5 text-sm font-semibold text-text">{booking.secondaryChoice || '-'}</div>
                   </div>
-                  <div className="bg-surface rounded-xl p-3">
-                    <div className="text-[10px] text-text-muted uppercase tracking-wide font-medium flex items-center gap-1"><Calendar size={9} /> Date / Time</div>
-                    <div className="text-sm font-semibold text-text mt-0.5">{bk.tertiary || '—'}</div>
+                  <div className="rounded-xl bg-surface p-3">
+                    <div className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-text-muted">
+                      <Calendar size={9} /> Date / Time
+                    </div>
+                    <div className="mt-0.5 text-sm font-semibold text-text">{booking.tertiary || '-'}</div>
                   </div>
                 </div>
 
-                {bk.notes && (
-                  <p className="text-xs text-text-muted bg-surface rounded-xl px-3 py-2">
-                    📝 {bk.notes}
+                {booking.notes && (
+                  <p className="rounded-xl bg-surface px-3 py-2 text-xs text-text-muted">
+                    Notes: {booking.notes}
                   </p>
                 )}
 
-                <div className="flex items-center justify-between pt-2 border-t border-border">
-                  <span className="text-xs text-text-muted">Submitted: {formatDate(bk.submittedAt)}</span>
+                <div className="flex items-center justify-between border-t border-border pt-2">
+                  <span className="text-xs text-text-muted">Submitted: {formatDate(booking.submittedAt)}</span>
                   <select
-                    value={bk.status}
-                    onChange={(e) => updateStatus(bk.id, e.target.value as BookingSubmission['status'])}
-                    className="text-xs border border-border rounded-lg px-2 py-1.5 bg-white text-text focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    value={booking.status}
+                    onChange={(event) => handleStatusChange(booking.id, event.target.value as BookingSubmission['status'])}
+                    disabled={updatingId === booking.id}
+                    className="rounded-lg border border-border bg-white px-2 py-1.5 text-xs text-text focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-70"
                   >
                     <option value="pending">Pending</option>
                     <option value="confirmed">Confirmed</option>
@@ -149,12 +212,15 @@ export default function AdminBookingsPage() {
             </div>
           </div>
         ))}
-        {filtered.length === 0 && (
-          <div className="py-12 text-center text-text-muted bg-white rounded-2xl border border-border">No bookings found.</div>
+        {!loading && filtered.length === 0 && (
+          <div className="rounded-2xl border border-border bg-white py-12 text-center text-text-muted">No bookings found.</div>
+        )}
+        {loading && (
+          <div className="rounded-2xl border border-border bg-white py-12 text-center text-text-muted">Loading bookings...</div>
         )}
       </div>
 
-      <div className="text-xs text-text-muted text-right">Showing {filtered.length} of {bookings.length} bookings</div>
+      <div className="text-right text-xs text-text-muted">Showing {filtered.length} of {bookings.length} bookings</div>
     </div>
   );
 }
