@@ -1,0 +1,9 @@
+{
+  "/contact/page": "app/contact/page.js",
+  "/page": "app/page.js",
+  "/admin/page": "app/admin/page.js",
+  "/admin/team/page": "app/admin/team/page.js",
+  "/admin/testimonials/page": "app/admin/testimonials/page.js",
+  "/admin/bookings/page": "app/admin/bookings/page.js",
+  "/admin/inquiries/page": "app/admin/inquiries/page.js"
+}
